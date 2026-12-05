@@ -1,0 +1,14 @@
+{
+  "event_id": "3f6c2a1e-8b4d-4c3a-9e2f-1a7b5c9d0e11",
+  "event_type": "device.provisioned",
+  "event_version": 1,
+  "event_ts": "2026-12-05T18:00:00.000Z",
+  "device_id": "sim-iphone-001",
+  "source": "simulator",
+  "payload": {
+    "model": "iPhone 16 Pro",
+    "os_version": "iOS 18.1",
+    "region": "us-west-2",
+    "provision_duration_sec": 142.5
+  }
+}

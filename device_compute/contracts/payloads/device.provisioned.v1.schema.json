@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "device.provisioned payload v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["model", "os_version", "region", "provision_duration_sec"],
+  "properties": {
+    "model": {"type": "string", "minLength": 1},
+    "os_version": {"description": "OS family and version, for example iOS 18.1.", "type": "string", "pattern": "^(iOS|iPadOS|macOS) \\d+(\\.\\d+){0,2}$"},
+    "region": {"type": "string", "pattern": "^[a-z]{2}-[a-z]+-\\d$"},
+    "provision_duration_sec": {"type": "number", "minimum": 0}
+  }
+}

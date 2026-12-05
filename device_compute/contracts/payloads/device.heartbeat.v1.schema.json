@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "device.heartbeat payload v1",
+  "description": "battery_pct is null for devices without a battery, such as a Mac mini.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["cpu_pct", "mem_pct", "battery_pct", "thermal_state"],
+  "properties": {
+    "cpu_pct": {"type": "number", "minimum": 0, "maximum": 100},
+    "mem_pct": {"type": "number", "minimum": 0, "maximum": 100},
+    "battery_pct": {"type": ["number", "null"], "minimum": 0, "maximum": 100},
+    "thermal_state": {"type": "string", "enum": ["nominal", "fair", "serious", "critical"]}
+  }
+}
