@@ -10,6 +10,7 @@ sync:
     - producer/**
     - tests/**
     - contracts/**
+    - docs/**
     - docker-compose.yml
     - requirements*.txt
     - pytest.ini
