@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -20,12 +20,26 @@ class Settings:
 
     environment: str
     bootstrap_servers: str
+    kafka_api_key: str
+    kafka_api_secret: str = field(repr=False)
     topic_partitions: int
     heartbeat_interval_seconds: float
     fleet_device_count: int
     fleet_tick_seconds: float
     fleet_job_failure_rate: float
     fleet_random_seed: int | None
+
+    def kafka_client_config(self) -> dict[str, str]:
+        """Kafka connection settings; SASL_SSL is used when an API key is set (Confluent Cloud)."""
+        client_config = {"bootstrap.servers": self.bootstrap_servers}
+        if self.kafka_api_key:
+            client_config.update({
+                "security.protocol": "SASL_SSL",
+                "sasl.mechanisms": "PLAIN",
+                "sasl.username": self.kafka_api_key,
+                "sasl.password": self.kafka_api_secret,
+            })
+        return client_config
 
     @property
     def topic(self) -> str:
@@ -41,10 +55,14 @@ class Settings:
         bootstrap_servers = environ.get("KAFKA_BOOTSTRAP_SERVERS", "").strip()
         if not bootstrap_servers:
             raise ValueError("KAFKA_BOOTSTRAP_SERVERS is required; copy .env.example to .env")
+        if environ.get("KAFKA_API_KEY", "").strip() and not environ.get("KAFKA_API_SECRET", "").strip():
+            raise ValueError("KAFKA_API_SECRET is required when KAFKA_API_KEY is set")
         seed_text = environ.get("FLEET_RANDOM_SEED", "").strip()
         return cls(
             environment=environment,
             bootstrap_servers=bootstrap_servers,
+            kafka_api_key=environ.get("KAFKA_API_KEY", "").strip(),
+            kafka_api_secret=environ.get("KAFKA_API_SECRET", "").strip(),
             topic_partitions=_positive_int(environ, "KAFKA_TOPIC_PARTITIONS", "3"),
             heartbeat_interval_seconds=_positive_float(environ, "HEARTBEAT_INTERVAL_SECONDS", "5"),
             fleet_device_count=_positive_int(environ, "FLEET_DEVICE_COUNT", "50"),

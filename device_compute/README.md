@@ -14,9 +14,12 @@ Two producers feed the stream:
   mixed OS versions. Each device is provisioned, opens sessions for a team, runs jobs
   (about 5 percent fail) and sends heartbeats (`source = simulator`).
 
-This folder holds **step 1**: the event contract, both producers, local Kafka and tests.
-Later steps add Spark Scala jobs on Databricks serverless (Free Edition, catalog
-`workspace`, schemas `dca_dev`, `dca_qa`, `dca_prod`) and a `databricks.yml` bundle.
+Kafka runs on Confluent Cloud (or locally with docker compose). On Databricks Free
+Edition a serverless job streams the topic into bronze, silver and gold managed Iceberg
+tables in catalog `workspace`, schema `dca_dev`, `dca_qa` or `dca_prod`.
+
+The notebooks are **Python, not Scala**: serverless compute rejects Scala cells
+("Scala is not yet supported by Serverless compute"), and Free Edition has no classic clusters.
 
 ## Flow
 
@@ -26,10 +29,14 @@ flowchart LR
     sim["fleet_simulator<br/>50 simulated devices"] --> validate
     validate{"validate against<br/>contracts/*.schema.json"} -- valid --> kafka[("Kafka<br/>dca.&lt;env&gt;.device.events<br/>key = device_id")]
     validate -- invalid --> reject["rejected, never sent"]
-    kafka -.-> bronze["Databricks bronze<br/>(Iceberg)"] -.-> silver["silver"] -.-> gold["gold"]
+    kafka -- "bronze_stream<br/>AvailableNow" --> bronze["bronze_device_events<br/>raw JSON"]
+    bronze -- "silver_stream<br/>from_json + MERGE on event_id" --> silver["silver_device_events"]
+    bronze -- "bad envelope" --> rejected["silver_rejected_events"]
+    silver -- "gold_refresh<br/>INSERT OVERWRITE" --> gold["gold_device_utilization_hourly<br/>gold_job_failure_rate_daily"]
 ```
 
-Solid arrows are built in step 1. Dotted arrows are the Databricks steps that follow.
+All tables are managed Iceberg in Unity Catalog. Managed Iceberg tables do not accept
+streaming sinks, so both streams write each micro-batch with `foreachBatch`.
 
 ## Event contract
 
@@ -74,12 +81,15 @@ device_compute/
     mac_heartbeat.py    real Mac metrics
     fleet_simulator.py  50-device simulated fleet
   tests/                pytest suite for the contract and event generation
+  sql/                  numbered Iceberg DDL, schema name from ${env}
+  notebooks/            run_sql_ddl, bronze_stream, silver_stream, gold_refresh
+  databricks.yml        Asset Bundle: one serverless job, targets dev, qa, prod
   pytest.ini            lets pytest run from this folder or the repo root
   docker-compose.yml    single-node Kafka (KRaft) plus topic creation
   .env.example          all settings, copy to .env
 ```
 
-## Run step 1 locally
+## Run locally
 
 Run every command from this `device_compute/` folder. Python 3.11 or newer and
 Docker Desktop are required.
@@ -134,6 +144,70 @@ Docker Desktop are required.
 
 7. Stop Kafka with `docker compose down` (add `-v` to delete stored events).
 
+## Run end to end
+
+1. **Confluent Cloud.** Create a Basic cluster, then a cluster API key (Cluster
+   overview, API Keys, Create key, My account). Put the cluster bootstrap server, key and secret in `.env`:
+
+   ```sh
+   KAFKA_BOOTSTRAP_SERVERS=pkc-xxxxx.<region>.<cloud>.confluent.cloud:9092
+   KAFKA_API_KEY=<key>
+   KAFKA_API_SECRET=<secret>
+   ```
+
+   The producer creates `dca.<env>.device.events` with 3 partitions on first run.
+
+2. **Databricks secrets** (scope `dca`, read by `bronze_stream`):
+
+   ```sh
+   databricks secrets create-scope dca
+   databricks secrets put-secret dca kafka_bootstrap --string-value "$KAFKA_BOOTSTRAP_SERVERS"
+   databricks secrets put-secret dca kafka_api_key --string-value "$KAFKA_API_KEY"
+   databricks secrets put-secret dca kafka_api_secret --string-value "$KAFKA_API_SECRET"
+   ```
+
+3. **Produce events** for a few minutes (Ctrl+C to stop):
+
+   ```sh
+   ../.venv/bin/python -m producer.fleet_simulator
+   ```
+
+4. **Deploy and run** the job `run_sql_ddl -> bronze_stream -> silver_stream -> gold_refresh`:
+
+   ```sh
+   databricks bundle deploy -t dev
+   databricks bundle run -t dev dca_pipeline
+   ```
+
+   Each run picks up only new Kafka offsets and new bronze rows (checkpoints in the
+   `checkpoints` Volume), so it can run on any schedule.
+
+5. **Verify** in the SQL editor:
+
+   ```sql
+   -- Bronze: every Kafka record, by partition
+   SELECT kafka_partition, count(*) AS records, max(kafka_offset) AS last_offset
+   FROM workspace.dca_dev.bronze_device_events GROUP BY kafka_partition;
+
+   -- Silver: unique events by type, plus rejects
+   SELECT event_type, count(*) AS events, count(DISTINCT device_id) AS devices
+   FROM workspace.dca_dev.silver_device_events GROUP BY event_type
+   UNION ALL
+   SELECT 'rejected', count(*), NULL FROM workspace.dca_dev.silver_rejected_events;
+
+   -- Gold: job failure rate per model and OS version
+   SELECT * FROM workspace.dca_dev.gold_job_failure_rate_daily ORDER BY jobs_total DESC;
+   ```
+
+## Schema evolution
+
+Bronze stores the raw JSON in `value`, so a new payload field is never lost on ingest.
+To expose it in silver, add a new numbered file such as
+`sql/06_silver_add_<field>.sql` with `ALTER TABLE ... ADD COLUMN`, add the field to
+`EVENT_SCHEMA` in `silver_stream.py`, and bump `event_version` in the contract. Existing
+files are never edited. On Iceberg, adding a nullable column is a metadata-only change:
+no data files are rewritten, and old rows read the new column as null.
+
 ## Settings
 
 All settings live in `.env` (see [`.env.example`](.env.example)); nothing is hardcoded.
@@ -142,6 +216,7 @@ All settings live in `.env` (see [`.env.example`](.env.example)); nothing is har
 |---|---|---|
 | `DCA_ENV` | `dev` | Target environment, picks the topic |
 | `KAFKA_BOOTSTRAP_SERVERS` | required | Broker address, `localhost:29092` for the compose Kafka |
+| `KAFKA_API_KEY`, `KAFKA_API_SECRET` | empty | Confluent Cloud cluster API key; when set, the producer uses SASL_SSL |
 | `DCA_KAFKA_HOST_PORT` | `29092` | Host port docker compose publishes Kafka on |
 | `KAFKA_TOPIC_PARTITIONS` | `3` | Partitions if the producer must create the topic |
 | `HEARTBEAT_INTERVAL_SECONDS` | `5` | Heartbeat interval for the Mac and each simulated device |

@@ -101,3 +101,22 @@ def test_settings_defaults():
 def test_invalid_settings_are_rejected(overrides):
     with pytest.raises(ValueError):
         Settings.from_environment({"KAFKA_BOOTSTRAP_SERVERS": "localhost:29092", **overrides})
+
+
+def test_local_kafka_uses_plaintext():
+    settings = Settings.from_environment({"KAFKA_BOOTSTRAP_SERVERS": "localhost:29092"})
+    assert settings.kafka_client_config() == {"bootstrap.servers": "localhost:29092"}
+
+
+def test_api_key_switches_to_sasl_ssl():
+    settings = Settings.from_environment({"KAFKA_BOOTSTRAP_SERVERS": "pkc-1.confluent.cloud:9092",
+                                          "KAFKA_API_KEY": "key", "KAFKA_API_SECRET": "secret"})
+    client_config = settings.kafka_client_config()
+    assert client_config["security.protocol"] == "SASL_SSL"
+    assert client_config["sasl.mechanisms"] == "PLAIN"
+    assert (client_config["sasl.username"], client_config["sasl.password"]) == ("key", "secret")
+
+
+def test_api_key_without_secret_is_rejected():
+    with pytest.raises(ValueError):
+        Settings.from_environment({"KAFKA_BOOTSTRAP_SERVERS": "pkc-1.confluent.cloud:9092", "KAFKA_API_KEY": "key"})

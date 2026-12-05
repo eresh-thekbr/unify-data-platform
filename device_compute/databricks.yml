@@ -1,0 +1,59 @@
+# Databricks Asset Bundle for Device Compute Analytics.
+# Deploy:  databricks bundle deploy -t dev        (or -t qa, -t prod)
+# Run:     databricks bundle run -t dev dca_pipeline
+# Each target sets env, which selects topic dca.<env>.device.events and schema workspace.dca_<env>.
+bundle:
+  name: device_compute
+
+sync:
+  exclude:
+    - producer/**
+    - tests/**
+    - contracts/**
+    - docker-compose.yml
+    - requirements*.txt
+    - pytest.ini
+
+variables:
+  env:
+    description: dev, qa or prod
+    default: dev
+
+resources:
+  jobs:
+    dca_pipeline:
+      name: dca-pipeline-${var.env}
+      max_concurrent_runs: 1
+      parameters:
+        - name: env
+          default: ${var.env}
+      # No cluster settings: every task runs on serverless compute.
+      tasks:
+        - task_key: run_sql_ddl
+          notebook_task:
+            notebook_path: ./notebooks/run_sql_ddl.py
+        - task_key: bronze_stream
+          depends_on: [{task_key: run_sql_ddl}]
+          notebook_task:
+            notebook_path: ./notebooks/bronze_stream.py
+        - task_key: silver_stream
+          depends_on: [{task_key: bronze_stream}]
+          notebook_task:
+            notebook_path: ./notebooks/silver_stream.py
+        - task_key: gold_refresh
+          depends_on: [{task_key: silver_stream}]
+          notebook_task:
+            notebook_path: ./notebooks/gold_refresh.py
+
+targets:
+  dev:
+    mode: development
+    default: true
+    variables:
+      env: dev
+  qa:
+    variables:
+      env: qa
+  prod:
+    variables:
+      env: prod

@@ -52,7 +52,7 @@ class KafkaSink:
     def __init__(self, settings: Settings) -> None:
         self._topic = settings.topic
         self._producer = Producer({
-            "bootstrap.servers": settings.bootstrap_servers,
+            **settings.kafka_client_config(),
             "enable.idempotence": True,
             "linger.ms": 50,
             "client.id": f"dca-producer-{settings.environment}",
@@ -90,8 +90,9 @@ class StdoutSink:
 
 def ensure_topic(settings: Settings) -> None:
     """Create the environment topic if absent, tolerating one that already exists."""
-    admin = AdminClient({"bootstrap.servers": settings.bootstrap_servers})
-    new_topic = NewTopic(settings.topic, num_partitions=settings.topic_partitions, replication_factor=1)
+    admin = AdminClient(settings.kafka_client_config())
+    # replication_factor=-1 uses the broker default: 1 on local Kafka, 3 on Confluent Cloud.
+    new_topic = NewTopic(settings.topic, num_partitions=settings.topic_partitions, replication_factor=-1)
     future = admin.create_topics([new_topic], request_timeout=ADMIN_TIMEOUT_SECONDS)[settings.topic]
     try:
         future.result(timeout=ADMIN_TIMEOUT_SECONDS)
