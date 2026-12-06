@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DCA device event envelope",
+  "description": "Fields shared by every Device Compute Analytics event. The payload shape is defined per event_type and event_version in payloads/.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["event_id", "event_type", "event_version", "event_ts", "device_id", "source", "payload"],
+  "properties": {
+    "event_id": {
+      "description": "Unique id of this event, used for deduplication downstream.",
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "device.provisioned",
+        "session.started",
+        "session.ended",
+        "job.started",
+        "job.completed",
+        "job.failed",
+        "device.heartbeat"
+      ]
+    },
+    "event_version": {
+      "description": "Version of the payload schema for this event_type.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "event_ts": {
+      "description": "When the event happened, UTC ISO-8601 with a Z suffix.",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$"
+    },
+    "device_id": {
+      "description": "Stable device identifier, also the Kafka message key.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "source": {
+      "type": "string",
+      "enum": ["mac_real", "simulator"]
+    },
+    "payload": {
+      "type": "object"
+    }
+  }
+}

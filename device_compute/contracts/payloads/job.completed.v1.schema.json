@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "job.completed payload v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["job_id", "session_id", "job_type", "duration_sec"],
+  "properties": {
+    "job_id": {"type": "string", "format": "uuid", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+    "session_id": {"type": "string", "format": "uuid", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+    "job_type": {"type": "string", "minLength": 1},
+    "duration_sec": {"type": "number", "minimum": 0}
+  }
+}

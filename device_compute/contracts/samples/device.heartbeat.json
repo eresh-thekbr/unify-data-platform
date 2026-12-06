@@ -1,0 +1,14 @@
+{
+  "event_id": "6e9b2d5a-8f1c-4b4e-a7d0-3a6c9f2b5e10",
+  "event_type": "device.heartbeat",
+  "event_version": 1,
+  "event_ts": "2026-12-05T18:00:05.000Z",
+  "device_id": "lab-macbook-pro.local",
+  "source": "mac_real",
+  "payload": {
+    "cpu_pct": 23.4,
+    "mem_pct": 71.2,
+    "battery_pct": 86.0,
+    "thermal_state": "nominal"
+  }
+}

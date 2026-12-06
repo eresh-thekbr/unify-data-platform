@@ -1,0 +1,14 @@
+{
+  "event_id": "e2f5a8b1-4c7d-4a9e-b3f6-8c1d2e3f4a55",
+  "event_type": "job.started",
+  "event_version": 1,
+  "event_ts": "2026-12-05T18:01:20.500Z",
+  "device_id": "sim-iphone-001",
+  "source": "simulator",
+  "payload": {
+    "job_id": "5d8e1a4b-7c2f-4e9a-a6b3-0f1e2d3c4b66",
+    "session_id": "b7e2c9d4-1f3a-4e5b-9c8d-7a6b5c4d3e33",
+    "job_type": "ui_test",
+    "duration_sec": null
+  }
+}

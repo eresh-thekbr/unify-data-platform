@@ -1,0 +1,12 @@
+{
+  "event_id": "9a1d4e7b-2c3f-4b8a-8d6e-5f0a1b2c3d22",
+  "event_type": "session.started",
+  "event_version": 1,
+  "event_ts": "2026-12-05T18:01:10.250Z",
+  "device_id": "sim-iphone-001",
+  "source": "simulator",
+  "payload": {
+    "session_id": "b7e2c9d4-1f3a-4e5b-9c8d-7a6b5c4d3e33",
+    "team": "camera"
+  }
+}

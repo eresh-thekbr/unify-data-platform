@@ -1,0 +1,15 @@
+{
+  "event_id": "1b4e7a0d-3c6f-4a9b-8e2d-5f8a1b4c7d88",
+  "event_type": "job.failed",
+  "event_version": 1,
+  "event_ts": "2026-12-05T18:05:31.000Z",
+  "device_id": "sim-ipad-014",
+  "source": "simulator",
+  "payload": {
+    "job_id": "8c1f4a7d-0e3b-4c6a-9d2f-6b9c2e5f8a99",
+    "session_id": "2a5d8b1e-4f7c-4a0d-b3e6-9c2f5a8d1b00",
+    "job_type": "perf_benchmark",
+    "duration_sec": 41.7,
+    "failure_reason": "thermal_throttle"
+  }
+}
